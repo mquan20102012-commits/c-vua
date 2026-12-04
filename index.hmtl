@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cờ Vua 2 Người Chơi</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #2c3e50;
+            color: #ecf0f1;
+        }
+        h1 {
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        #status {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding: 8px 20px;
+            background-color: #34495e;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 65px);
+            grid-template-rows: repeat(8, 65px);
+            border: 6px solid #1a252f;
+            border-radius: 4px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .square {
+            width: 65px;
+            height: 65px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 46px;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+        }
+        .light {
+            background-color: #ebecd0;
+            color: #000;
+        }
+        .dark {
+            background-color: #739552;
+            color: #000;
+        }
+        .selected {
+            background-color: #f5f682 !important;
+        }
+        .valid-move::after {
+            content: '';
+            width: 20px;
+            height: 20px;
+            background-color: rgba(0, 0, 0, 0.25);
+            border-radius: 50%;
+            position: absolute;
+        }
+        .valid-capture {
+            background-color: rgba(231, 76, 60, 0.7) !important;
+        }
+        .white-piece {
+            color: #ffffff;
+            text-shadow: 0 0 3px #000, 0 0 3px #000;
+        }
+        .black-piece {
+            color: #111111;
+        }
+        button {
+            margin-top: 20px;
+            padding: 10px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #fff;
+            background-color: #e67e22;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #d35400;
+        }
+        @media (max-width: 600px) {
+            #board {
+                grid-template-columns: repeat(8, 42px);
+                grid-template-rows: repeat(8, 42px);
+            }
+            .square {
+                width: 42px;
+                height: 42px;
+                font-size: 30px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>♟️ CỜ VUA 2 NGƯỜI CHƠI ♟️</h1>
+    <div id="status">Lượt đi: Quân Trắng</div>
+    <div id="board"></div>
+    <button onclick="resetGame()">Chơi lại từ đầu</button>
+
+    <script>
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('status');
+
+        const PIECES = {
+            wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+            bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+        };
+
+        let board = [];
+        let turn = 'w'; // 'w' là Trắng, 'b' là Đen
+        let selectedSquare = null;
+        let validMoves = [];
+        let gameOver = false;
+
+        function initBoard() {
+            board = [
+                ['bR', 'bN', 'bB', 'bQ', 'bK', 'bB', 'bN', 'bR'],
+                ['bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP', 'bP'],
+                ['', '', '', '', '', '', '', ''],
+                ['', '', '', '', '', '', '', ''],
+                ['', '', '', '', '', '', '', ''],
+                ['', '', '', '', '', '', '', ''],
+                ['wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP', 'wP'],
+                ['wR', 'wN', 'wB', 'wQ', 'wK', 'wB', 'wN', 'wR']
+            ];
+            turn = 'w';
+            selectedSquare = null;
+            validMoves = [];
+            gameOver = false;
+            updateStatus();
+            renderBoard();
+        }
+
+        function renderBoard() {
+            boardElement.innerHTML = '';
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const square = document.createElement('div');
+                    square.classList.add('square');
+                    square.classList.add((r + c) % 2 === 0 ? 'light' : 'dark');
+
+                    if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
+                        square.classList.add('selected');
+                    }
+
+                    const isMoveValid = validMoves.some(m => m.r === r && m.c === c);
+                    if (isMoveValid) {
+                        if (board[r][c] !== '') {
+                            square.classList.add('valid-capture');
+                        } else {
+                            square.classList.add('valid-move');
+                        }
+                    }
+
+                    const piece = board[r][c];
+                    if (piece) {
+                        square.textContent = PIECES[piece];
+                        square.classList.add(piece[0] === 'w' ? 'white-piece' : 'black-piece');
+                    }
+
+                    square.addEventListener('click', () => handleSquareClick(r, c));
+                    boardElement.appendChild(square);
+                }
+            }
+        }
+
+        function handleSquareClick(r, c) {
+            if (gameOver) return;
+
+            const clickedPiece = board[r][c];
+
+            // Nếu đã chọn quân và click vào ô hợp lệ -> Di chuyển
+            if (selectedSquare && validMoves.some(m => m.r === r && m.c === c)) {
+                movePiece(selectedSquare.r, selectedSquare.c, r, c);
+                selectedSquare = null;
+                validMoves = [];
+                renderBoard();
+                return;
+            }
+
+            // Chọn quân cờ của lượt hiện tại
+            if (clickedPiece && clickedPiece[0] === turn) {
+                selectedSquare = { r, c };
+                validMoves = getValidMoves(r, c, clickedPiece);
+            } else {
+                selectedSquare = null;
+                validMoves = [];
+            }
+
+            renderBoard();
+        }
+
+        function movePiece(fromR, fromC, toR, toC) {
+            const movingPiece = board[fromR][fromC];
+            const targetPiece = board[toR][toC];
+
+            board[toR][toC] = movingPiece;
+            board[fromR][fromC] = '';
+
+            // Phong Hậu tự động khi Tốt đến cuối bàn
+            if (movingPiece === 'wP' && toR === 0) board[toR][toC] = 'wQ';
+            if (movingPiece === 'bP' && toR === 7) board[toR][toC] = 'bQ';
+
+            // Kiểm tra ăn Vua (kết thúc ván)
+            if (targetPiece === 'wK' || targetPiece === 'bK') {
+                gameOver = true;
+                statusElement.textContent = `🎉 Chiến thắng! Quân ${turn === 'w' ? 'Trắng' : 'Đen'} thắng!`;
+                statusElement.style.backgroundColor = '#27ae60';
+                return;
+            }
+
+            // Đổi lượt
+            turn = turn === 'w' ? 'b' : 'w';
+            updateStatus();
+        }
+
+        function updateStatus() {
+            statusElement.style.backgroundColor = '#34495e';
+            statusElement.textContent = `Lượt đi: Quân ${turn === 'w' ? 'Trắng ⚪' : 'Đen ⚫'}`;
+        }
+
+        function getValidMoves(r, c, piece) {
+            const moves = [];
+            const color = piece[0];
+            const type = piece[1];
+
+            const isEnemy = (nr, nc) => board[nr][nc] !== '' && board[nr][nc][0] !== color;
+            const isEmpty = (nr, nc) => board[nr][nc] === '';
+            const inBounds = (nr, nc) => nr >= 0 && nr < 8 && nc >= 0 && nc < 8;
+
+            if (type === 'P') {
+                const dir = color === 'w' ? -1 : 1;
+                const startRow = color === 'w' ? 6 : 1;
+
+                // Đi thẳng 1 ô
+                if (inBounds(r + dir, c) && isEmpty(r + dir, c)) {
+                    moves.push({ r: r + dir, c });
+                    // Đi thẳng 2 ô từ vị trí xuất phát
+                    if (r === startRow && isEmpty(r + dir * 2, c)) {
+                        moves.push({ r: r + dir * 2, c });
+                    }
+                }
+                // Ăn chéo
+                for (let dc of [-1, 1]) {
+                    if (inBounds(r + dir, c + dc) && isEnemy(r + dir, c + dc)) {
+                        moves.push({ r: r + dir, c: c + dc });
+                    }
+                }
+            }
+
+            if (type === 'N') {
+                const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+                for (let [dr, dc] of jumps) {
+                    const nr = r + dr, nc = c + dc;
+                    if (inBounds(nr, nc) && (isEmpty(nr, nc) || isEnemy(nr, nc))) {
+                        moves.push({ r: nr, c: nc });
+                    }
+                }
+            }
+
+            if (type === 'K') {
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        if (dr === 0 && dc === 0) continue;
+                        const nr = r + dr, nc = c + dc;
+                        if (inBounds(nr, nc) && (isEmpty(nr, nc) || isEnemy(nr, nc))) {
+                            moves.push({ r: nr, c: nc });
+                        }
+                    }
+                }
+            }
+
+            const slideDirs = [];
+            if (type === 'R' || type === 'Q') slideDirs.push([-1,0],[1,0],[0,-1],[0,1]);
+            if (type === 'B' || type === 'Q') slideDirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+
+            for (let [dr, dc] of slideDirs) {
+                let nr = r + dr, nc = c + dc;
+                while (inBounds(nr, nc)) {
+                    if (isEmpty(nr, nc)) {
+                        moves.push({ r: nr, c: nc });
+                    } else {
+                        if (isEnemy(nr, nc)) moves.push({ r: nr, c: nc });
+                        break;
+                    }
+                    nr += dr;
+                    nc += dc;
+                }
+            }
+
+            return moves;
+        }
+
+        function resetGame() {
+            initBoard();
+        }
+
+        initBoard();
+    </script>
+</body>
+</html>
